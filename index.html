@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MEV Lab — Transaction Monitor</title>
+<style>
+:root{--bg:#0d0b12;--panel:#17141f;--panel2:#201b2a;--line:#342b40;--muted:#a49bad;--txt:#f4eff8;--pink:#d52ac7;--orange:#f07822;--green:#42d68a;--blue:#6aa7f4}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 18% 0,#392047 0,transparent 36%),var(--bg);color:var(--txt);font:13px Inter,system-ui,Arial}
+.top{height:48px;display:flex;align-items:center;gap:12px;padding:0 16px;background:#17131e;border-bottom:1px solid var(--line);white-space:nowrap}.brand{font-weight:800}.pill{border:1px solid var(--line);padding:5px 10px;border-radius:20px;color:#c7bdd0;font-size:11px}.online{margin-left:auto;color:var(--green)}
+.layout{height:calc(100vh - 48px);min-height:650px;display:grid;grid-template-columns:42px 220px minmax(390px,1fr) 250px}
+.rail{background:#15121d;border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:21px;padding:17px 0;color:#a89bb4;font-size:17px}
+.files,.deploy{background:var(--panel);border-right:1px solid var(--line);padding:13px;overflow:auto}.sect{font-size:10px;font-weight:800;letter-spacing:1px;color:#b9afc2;margin:5px 0 15px}
+.file{padding:8px 7px;border-radius:5px;color:#d7d0e1;cursor:pointer}.file.active{background:#30253c;color:white}.muted{color:var(--muted);font-size:11px}
+.btn{border:0;border-radius:6px;padding:9px 11px;color:white;font-weight:700;cursor:pointer;background:#34303e}.btn:hover{filter:brightness(1.15)}.pink{background:var(--pink)}.orange{background:var(--orange)}.blue{background:#326db6}.green{background:#198f61}.wide{width:100%;margin:5px 0}.field{width:100%;background:#100f18;border:1px solid #383244;color:#eee;padding:8px;border-radius:5px;margin:5px 0 11px}
+.work{display:flex;flex-direction:column;min-width:0;background:#100f17}.toolbar{height:39px;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 12px;gap:9px}.tab{height:35px;padding:10px 12px;border-bottom:2px solid var(--pink);font-size:11px;color:#e8ddec}.editorwrap{flex:1;min-height:0;display:flex;overflow:hidden}.gutter{padding:13px 8px 13px 12px;color:#6d6576;background:#111019;text-align:right;font:11px/1.65 ui-monospace,monospace;white-space:pre;user-select:none}.code{flex:1;min-width:0;resize:none;border:0;outline:0;background:#100f17;color:#d7d0df;padding:13px 10px;font:12px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre;overflow:auto;tab-size:2}
+.terminal{height:195px;min-height:130px;border-top:1px solid var(--line);background:#15131e;overflow:auto;padding:9px 12px}.termhead{color:#d17bd5;font-size:10px;font-weight:800;letter-spacing:1px;margin-bottom:8px}.log{padding:6px 8px;background:#1d1b29;border-left:3px solid #5586d7;border-radius:3px;margin:5px 0;color:#d1cbd9;font:11px ui-monospace,monospace}.log.ok{border-color:var(--green)}.log.warn{border-color:var(--orange)}
+label{font-size:10px;color:#aaa1b7;display:block;font-weight:800;letter-spacing:.6px;margin-top:8px}
+.deploy .btn{font-size:11px}.wallet{background:#050507;padding:14px 12px;display:flex;flex-direction:column;min-width:0}.wallethead{display:flex;justify-content:space-between;color:#c5bdcf;font-size:11px}.balance{font-size:29px;font-weight:750;margin:22px 0 0}.gain{color:var(--green);font-size:11px;margin:2px 0 14px}.walletactions{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.walletactions button{background:#1b1b20;border:0;border-radius:12px;color:white;padding:13px 2px;font-size:10px;cursor:pointer}.walletactions b{display:block;font-size:18px;margin-bottom:5px}.tabs{display:flex;gap:12px;color:#a69eae;margin:18px 0 10px;font-weight:600;font-size:11px}.token{background:#19191e;border-radius:10px;padding:11px;display:flex;align-items:center;gap:9px}.coin{width:30px;height:30px;background:#eee;color:#222;border-radius:50%;display:grid;place-items:center;font-size:19px}.token strong{display:block}.token small{color:#aaa}.tokenprice{margin-left:auto;text-align:right}.bottom{margin-top:auto;border-top:1px solid #202027;padding:15px 25px;display:flex;justify-content:space-between;color:#9b94a4;font-size:18px}
+.statgrid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:12px 0}.stat{background:#211c2b;border:1px solid #332a40;border-radius:7px;padding:9px}.stat b{display:block;font-size:15px;margin-top:4px}.disclaimer{border:1px solid #67451f;background:#2b2118;color:#f5c58d;border-radius:7px;padding:9px;font-size:10px;line-height:1.45;margin-top:12px}
+@media(max-width:1050px){.layout{grid-template-columns:36px 190px minmax(350px,1fr)}.wallet{display:none}}
+@media(max-width:650px){.layout{height:auto;min-height:calc(100vh - 48px);grid-template-columns:30px minmax(0,1fr)}.files{display:none}.work{min-height:calc(100vh - 48px)}.deploy{display:none}.top{gap:7px;padding:0 9px}.top .pill:nth-of-type(2){display:none}.terminal{height:175px}.code{font-size:11px}}
+</style></head>
+<body>
+<header class="top"><span>◈</span><span class="brand">MEV LAB</span><span class="pill">IDE / Monitor</span><span class="pill">Sepolia · Simulation</span><span class="online">● Local demo</span><span class="pill">Wallet: read-only</span></header>
+<div class="layout">
+<aside class="rail"><span>◈</span><span>⌕</span><span>◉</span><span>♧</span><span>▤</span><span>⚙</span></aside>
+<aside class="files">
+ <div class="sect">FILE EXPLORER</div><select class="field"><option>mev-lab-workspace</option></select>
+ <button class="btn pink wide" onclick="newFile()">▣ New File</button>
+ <div style="margin-top:18px;color:#c9b9db">▾ contracts</div>
+ <div class="file active" onclick="openFile('Monitor.sol')">▤ Monitor.sol</div>
+ <div class="file" onclick="openFile('README.md')">▤ README.md</div>
+ <div class="file" onclick="openFile('config.json')">▤ config.json</div>
+ <div class="sect" style="margin-top:25px">WORKSPACE</div>
+ <div class="muted">Educational transaction-ordering lab. No live trading.</div>
+ <div class="disclaimer">This recreation models the screens and concepts shown in the videos. It does not submit, reorder, sandwich, or front-run real transactions.</div>
+</aside>
+<main class="work">
+ <div class="toolbar"><span>IDE</span><span class="pill">Solidity 0.8.x</span><span class="online">● Ready</span><span class="pill">Read-only wallet</span></div>
+ <div class="tab" id="filename">contracts / Monitor.sol</div>
+ <div class="editorwrap"><div class="gutter" id="gutter">1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12
+13
+14
+15
+16
+17
+18
+19
+20
+21
+22
+23
+24
+25
+26</div><textarea class="code" id="editor" spellcheck="false" aria-label="Code editor">// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+/// @title Educational Mempool Monitor
+/// @notice Demonstrates transaction observation only.
+///         It does not submit trades or reorder transactions.
+contract MempoolMonitor {
+    address public owner;
+    bool public monitoring;
+
+    event MonitoringChanged(bool active);
+    event Observation(address indexed sender, uint256 value);
+
+    constructor() {
+        owner = msg.sender;
+    }
+
+    function setMonitoring(bool active) external {
+        require(msg.sender == owner, "Not owner");
+        monitoring = active;
+        emit MonitoringChanged(active);
+    }
+
+    function recordObservation(address sender, uint256 value) external {
+        require(msg.sender == owner, "Not owner");
+        emit Observation(sender, value);
+    }
+}</textarea></div>
+ <div class="terminal"><div class="termhead">▰ TERMINAL <button class="btn" style="float:right;padding:3px 8px" onclick="clearLogs()">Clear</button></div><div id="logs"><div class="log ok">✓ Workspace loaded. Simulation is ready.</div><div class="log">ℹ No wallet connected. Use the controls to run a local simulation.</div></div></div>
+</main>
+<aside class="deploy">
+ <div class="sect">DEPLOY &amp; RUN TRANSACTIONS</div>
+ <label>NETWORK</label><select class="field" id="network"><option>Local simulation</option><option>Sepolia (view only)</option></select>
+ <label>WALLET</label><input class="field" id="account" value="Not connected" readonly>
+ <button class="btn wide" onclick="connectWallet()">◉ Connect wallet (view only)</button>
+ <label>GAS LIMIT (SIMULATED)</label><input class="field" id="gas" type="number" value="3000000">
+ <label>OBSERVED BUY VALUE (ETH)</label><input class="field" id="amount" type="number" min="0.01" step="0.01" value="2.50">
+ <label>SIMULATED PRIORITY FEE (GWEI)</label><input class="field" id="fee" type="number" min="1" step="1" value="25">
+ <button class="btn orange wide" onclick="compile()">Compile example</button>
+ <div class="sect" style="margin-top:19px">MONITOR CONTROL</div>
+ <button class="btn green wide" id="start" onclick="startSim()">Start simulation</button>
+ <button class="btn blue wide" onclick="oneEvent()">Generate sample event</button>
+ <button class="btn wide" onclick="pauseSim()">Pause monitor</button>
+ <button class="btn wide" onclick="resetSim()">Reset session</button>
+ <div class="statgrid"><div class="stat"><span class="muted">Events seen</span><b id="events">0</b></div><div class="stat"><span class="muted">Status</span><b id="state">Idle</b></div></div>
+ <div class="disclaimer">No private keys are requested. Wallet connection, if available, only displays the public address; no transaction signing occurs.</div>
+</aside>
+<aside class="wallet">
+ <div class="wallethead"><span>◉ Demo Account ▾</span><span>⋯</span></div>
+ <div class="balance" id="balance">2.000 ETH</div><div class="gain">Test balance · not real funds</div>
+ <div class="walletactions"><button onclick="walletInfo('Send')"><b>➤</b>Send</button><button onclick="walletInfo('Swap')"><b>⇄</b>Swap</button><button onclick="walletInfo('Receive')"><b>▦</b>Receive</button><button onclick="walletInfo('Buy')"><b>⊕</b>Buy</button></div>
+ <div class="tabs"><span>Tokens</span><span>Activity</span><span>···</span></div>
+ <div class="token"><div class="coin">◆</div><div><strong>Sepolia ETH</strong><small>2.0000 ETH</small></div><div class="tokenprice"><strong>TEST</strong><small>no market value</small></div></div>
+ <div class="muted" style="margin-top:12px">Wallet preview · simulated</div>
+ <div class="sect" style="margin-top:25px">SESSION SUMMARY</div>
+ <div class="stat"><span class="muted">Observed value</span><b id="observed">0.00 ETH</b></div>
+ <div class="stat" style="margin-top:7px"><span class="muted">Transactions sent</span><b>0</b></div>
+ <div class="bottom"><span>⌂</span><span>⇄</span><span>◷</span></div>
+</aside>
+</div>
+<script>
+let running=false,events=0,observed=0,interval=null,files={
+'Monitor.sol':document.getElementById('editor').value,
+'README.md':'# MEV Lab\\n\\nEducational transaction-ordering monitor.\\n\\nThis project is a local simulation only. It does not trade, front-run, or submit transactions.',
+'config.json':'{\\n  "mode": "simulation",\\n  "network": "local",\\n  "liveTrading": false,\\n  "transactionSubmission": false\\n}'
+};
+function log(s,k=''){let d=document.createElement('div');d.className='log '+k;d.textContent=s;document.getElementById('logs').appendChild(d);let t=document.querySelector('.terminal');t.scrollTop=t.scrollHeight}
+function clearLogs(){document.getElementById('logs').innerHTML=''}
+function openFile(n){files['Monitor.sol']=document.getElementById('editor').value;document.getElementById('filename').textContent='contracts / '+n;document.getElementById('editor').value=files[n]||'// New file';document.querySelectorAll('.file').forEach(x=>x.classList.toggle('active',x.textContent.includes(n)));updateGutter();log('Opened '+n)}
+function newFile(){let n=prompt('File name');if(!n)return;files[n]='// '+n+'\\n';let d=document.createElement('div');d.className='file';d.textContent='▤ '+n;d.onclick=()=>openFile(n);document.querySelector('.files').insertBefore(d,document.querySelector('.sect:nth-of-type(2)'));openFile(n)}
+function updateGutter(){let n=document.getElementById('editor').value.split('\\n').length;document.getElementById('gutter').textContent=Array.from({length:n},(_,i)=>i+1).join('\\n')}
+document.getElementById('editor').addEventListener('input',updateGutter);
+function compile(){log('Compiling educational example…');setTimeout(()=>log('✓ Compilation successful (local UI simulation; no bytecode deployed).','ok'),500)}
+function connectWallet(){if(!window.ethereum){log('No injected wallet detected. You can still use the local simulator.','warn');return}window.ethereum.request({method:'eth_requestAccounts'}).then(a=>{document.getElementById('account').value=a[0];log('Connected in read-only display mode: '+a[0],'ok')}).catch(e=>log('Connection cancelled: '+e.message,'warn'))}
+function oneEvent(){let v=Number(document.getElementById('amount').value);if(!Number.isFinite(v)||v<=0){log('Enter a positive sample value.','warn');return}events++;observed+=v;document.getElementById('events').textContent=events;document.getElementById('observed').textContent=observed.toFixed(2)+' ETH';let fee=Number(document.getElementById('fee').value)||0;log('Observed pending-swap example #'+events+' · value '+v.toFixed(2)+' ETH · priority fee '+fee+' Gwei','ok');log('Simulation only: event recorded; no transaction created or submitted.')}
+function startSim(){if(running)return;running=true;document.getElementById('state').textContent='Running';document.getElementById('start').textContent='Simulation running';log('Monitor started in local simulation mode.','ok');interval=setInterval(()=>{if(running&&Math.random()>.35)oneEvent()},5000)}
+function pauseSim(){running=false;clearInterval(interval);document.getElementById('state').textContent='Paused';document.getElementById('start').textContent='Resume simulation';log('Monitor paused.','warn')}
+function resetSim(){pauseSim();events=0;observed=0;document.getElementById('events').textContent='0';document.getElementById('observed').textContent='0.00 ETH';document.getElementById('state').textContent='Idle';document.getElementById('start').textContent='Start simulation';log('Session reset.')}
+function walletInfo(a){log(a+' is a visual wallet control only. No funds can be moved.','warn')}
+</script></body></html>
